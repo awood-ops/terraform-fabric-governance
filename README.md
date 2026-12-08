@@ -161,11 +161,17 @@ Each entry in `products` becomes, by default:
 - **Roles** from the persona matrix: owners Admin everywhere, engineers and analysts build in dev and read
   in test, testers read test, consumers read prod, and nobody but the deployer writes to test or prod.
 - **Deployment pipelines**, one per workspace kind, dev to test to prod.
-- **Domain assignment** to the product's domain or subdomain.
+- **Domain assignment** to the product's domain or subdomain, if it has one. Domains are optional: a
+  central platform without a data mesh just leaves them out.
+- **Optionally, Git**: dev connected to a branch folder per workspace kind, test and prod fed by the
+  pipeline.
+- **Optionally, PIM**: the owners group (or any persona) becomes eligible-only, activated just in time with
+  MFA and a justification.
 
 [`docs/personas.md`](docs/personas.md) has the full matrix and the reasoning, and how to give a product its
-own. The identity that applies needs `sp-automation` (create workspaces and pipelines), Fabric admin for
-domains, and Entra rights to create groups. It needs remote state like any real deployment.
+own. [`docs/permissions.md`](docs/permissions.md) lists exactly what each identity needs (Fabric tenant
+personas, capacity contributor, Graph permissions, PIM licensing). It needs remote state like any real
+deployment.
 
 ## Licence
 

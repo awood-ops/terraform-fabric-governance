@@ -1,9 +1,10 @@
 variable "domain" {
-  description = "Short domain name, used in workspace and group names (e.g. \"finance\")."
+  description = "Short domain name, used as a prefix in workspace and group names (e.g. \"finance\"). Null for no domain: names start with the product."
   type        = string
+  default     = null
 
   validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{1,19}$", var.domain))
+    condition     = var.domain == null || can(regex("^[a-z][a-z0-9-]{1,19}$", var.domain))
     error_message = "domain must be 2-20 lowercase letters, digits or hyphens, starting with a letter."
   }
 }
@@ -83,4 +84,69 @@ variable "create_deployment_pipelines" {
   description = "Create a Fabric deployment pipeline per workspace kind, with a stage per environment."
   type        = bool
   default     = true
+}
+
+variable "git" {
+  description = <<-EOT
+    Connect workspaces to Git. Null for no Git. By default only dev is connected (branches = { dev = "main" }):
+    people commit from dev, and test and prod are fed by the deployment pipeline, so nobody authors there.
+    Add an environment to branches to connect it too, e.g. when CI deploys each environment from its own branch.
+    A service principal can only connect through a Fabric connection that holds the Git credential, so
+    connection_id is required. Each workspace kind gets its own folder: <directory>/<kind>.
+  EOT
+  type = object({
+    provider_type = string
+    connection_id = string
+    repository    = string
+    owner         = optional(string)
+    organization  = optional(string)
+    project       = optional(string)
+    directory     = optional(string, "")
+    branches      = optional(map(string), { dev = "main" })
+  })
+  default = null
+
+  validation {
+    condition     = var.git == null || contains(["GitHub", "AzureDevOps"], try(var.git.provider_type, ""))
+    error_message = "git.provider_type must be GitHub or AzureDevOps."
+  }
+  validation {
+    condition = var.git == null || (
+      try(var.git.provider_type, "") == "GitHub" ? try(var.git.owner, null) != null :
+      try(var.git.organization, null) != null && try(var.git.project, null) != null
+    )
+    error_message = "GitHub needs git.owner; Azure DevOps needs git.organization and git.project."
+  }
+  validation {
+    condition     = var.git == null || try(var.git.directory, "") == "" || startswith(try(var.git.directory, ""), "/")
+    error_message = "git.directory must start with / (or be empty for the repository root)."
+  }
+}
+
+variable "pim" {
+  description = <<-EOT
+    Put persona groups under Privileged Identity Management (PIM for Groups): membership becomes eligible, and
+    people activate it for a limited time with MFA and a justification (and approval, if set). Null for no PIM.
+    Defaults to the owners group only, since that's where workspace Admin lives. Needs Microsoft Entra ID P2
+    or ID Governance licences for the eligible users.
+
+    PIM personas aren't owned by the product owners, or an owner could add themselves as a permanent member
+    and skip activation. Their eligible members come from eligible_members (owners defaults to
+    owner_object_ids) and are managed here.
+  EOT
+  type = object({
+    personas              = optional(list(string), ["owners"])
+    eligible_members      = optional(map(list(string)), {})
+    eligibility_duration  = optional(string, "P365D")
+    max_activation        = optional(string, "PT8H")
+    require_mfa           = optional(bool, true)
+    require_justification = optional(bool, true)
+    approver_object_ids   = optional(list(string), [])
+  })
+  default = null
+
+  validation {
+    condition     = var.pim == null || contains(["P15D", "P30D", "P90D", "P180D", "P365D"], try(var.pim.eligibility_duration, "P365D"))
+    error_message = "pim.eligibility_duration must be P15D, P30D, P90D, P180D or P365D."
+  }
 }

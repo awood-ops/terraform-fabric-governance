@@ -89,7 +89,12 @@ resource "azuread_group" "tenant_persona" {
   description             = each.value.description
   security_enabled        = true
   prevent_duplicate_names = true
+
+  # Owning its groups means the deploying identity needs only Group.Create, not Group.ReadWrite.All.
+  owners = [data.azuread_client_config.current.object_id]
 }
+
+data "azuread_client_config" "current" {}
 
 # Every on-scoped setting needs a persona, and a persona may only list on-scoped settings, so the mapping
 # can't silently drift from postures.json when a setting is reclassified.

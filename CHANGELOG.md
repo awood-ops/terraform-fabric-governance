@@ -16,7 +16,16 @@ All notable changes to this project are documented here. The format follows
   per-environment capacities, a role matrix (nobody but the deployer writes to test or prod; consumers
   read prod only), deployment pipelines, workspace identity in prod, and domain assignment. Replaces
   `examples/workspace-domain`, which used a preview resource without enabling preview mode.
-- `docs/personas.md`: both persona layers, the matrix and the reasoning behind it.
+- Vending options: **domains are optional** (products without one are named from the product and get no
+  domain assignment); **Git** connects dev (or any environments, via `branches`) to a folder per workspace
+  kind through a Fabric connection, per product or from `git_default`; **PIM for Groups** makes the owners
+  group (or any persona) eligible-only with an activation policy, per product or from `pim_default`.
+- Every group is owned by the identity that creates it, so it needs `Group.Create` rather than
+  `Group.ReadWrite.All`.
+- `docs/personas.md`: both persona layers, the matrix and the reasoning behind it, PIM, Git, and running
+  without domains.
+- `docs/permissions.md`: what each identity (drift check, tenant settings, vending, deployer) needs across
+  Fabric, capacities, Microsoft Graph and state, as a workload identity or a person.
 
 - `tenant-settings/`: every Fabric tenant setting with a security answer managed through the
   `microsoft/fabric` provider's `fabric_tenant_setting`, driven by `postures.json` (ported from

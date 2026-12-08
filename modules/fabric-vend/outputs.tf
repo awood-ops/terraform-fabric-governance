@@ -17,3 +17,8 @@ output "deployment_pipeline_ids" {
   description = "Workspace kind => deployment pipeline ID."
   value       = { for k, p in fabric_deployment_pipeline.this : k => p.id }
 }
+
+output "git_connections" {
+  description = "\"<kind>.<env>\" => \"<branch>:<folder>\" for every workspace connected to Git."
+  value       = { for ws, g in fabric_workspace_git.this : ws => "${g.git_provider_details.branch_name}:${g.git_provider_details.directory_name}" }
+}

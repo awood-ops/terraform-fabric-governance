@@ -10,6 +10,7 @@ output "products" {
       workspaces = m.workspace_ids
       groups     = m.group_ids
       pipelines  = m.deployment_pipeline_ids
+      git        = m.git_connections
     }
   }
 }

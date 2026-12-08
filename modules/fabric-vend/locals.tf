@@ -65,5 +65,25 @@ locals {
     for ws, w in local.workspace_keys : ws => w if w.env != local.environments[0]
   }
 
-  name_prefix = "${var.domain}-${var.product}"
+  name_prefix = var.domain == null ? var.product : "${var.domain}-${var.product}"
+}
+
+locals {
+  git_workspaces = var.git == null ? {} : {
+    for ws, w in local.workspace_keys : ws => merge(w, { branch = var.git.branches[w.env] })
+    if contains(keys(var.git.branches), w.env)
+  }
+}
+
+locals {
+  pim_personas = var.pim == null ? toset([]) : toset([for p in var.pim.personas : p if contains(keys(local.active_personas), p)])
+
+  # persona => eligible principals. The owners persona defaults to the accountable owners.
+  pim_eligible = {
+    for p in local.pim_personas : p => lookup(var.pim.eligible_members, p, p == "owners" ? var.owner_object_ids : [])
+  }
+
+  pim_eligibilities = merge([
+    for p, ids in local.pim_eligible : { for id in ids : "${p}/${id}" => { persona = p, principal = id } }
+  ]...)
 }

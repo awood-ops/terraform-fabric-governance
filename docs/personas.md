@@ -80,10 +80,52 @@ A product can replace the matrix with its own `persona_roles`, keyed `"<workspac
 in `vending/terraform.tfvars.example` vends a single-workspace product with only owners, engineers and
 consumers. Personas with no assignments don't get a group.
 
+### PIM for Groups
+
+Standing Admin is the thing to avoid, so a product can put persona groups under **Privileged Identity
+Management** (`pim` on the product, or `pim_default` for everyone). Membership becomes *eligible*: people
+activate it for up to `max_activation` (default 8 hours), with MFA and a justification, and with approval if
+`approver_object_ids` is set. Eligibility itself expires (default a year) and has to be renewed.
+
+- **Default: the `owners` group only**, since that's where workspace Admin lives. Add other personas (for
+  example `engineers`, if dev access should be just-in-time too) with `personas` and their people with
+  `eligible_members`.
+- **PIM groups aren't owned by the product's owners.** A group owner can add members directly, which would
+  let an owner make themselves permanently active and skip activation. Their eligible members are managed in
+  Terraform instead; every other group stays owned by the product owners.
+- Needs **Microsoft Entra ID P2 or ID Governance** licences for the eligible users. There's no separate
+  onboarding step: a group is onboarded into PIM when its policy is first set.
+
 Prod workspaces get a **workspace identity**, so items connect to sources as the workspace rather than as a
 person or a shared secret. Change it per product with `identity_for_envs`.
 
-## Domains
+### Git
+
+Set `git` on a product, or `git_default` for one repository shared by every product, and each workspace kind
+is connected to its own folder (`/<product>/data`, `/<product>/reports`). **By default only dev is
+connected**: people commit from dev, and test and prod are fed by the deployment pipeline, which is what
+keeps prod free of hand edits. Connect more environments through `branches` (for example
+`{ dev = "develop", test = "release" }`) when CI deploys each environment from its own branch instead.
+
+A service principal can only connect a workspace through a **Fabric connection** holding the Git credential
+(a GitHub token or an Azure DevOps service principal connection), so `connection_id` is required, and the
+vending identity needs Owner or User on that connection. New workspaces initialise with `PreferRemote`, so
+whatever is already in the branch folder wins.
+
+Repository permissions (who can push, who must review) live in GitHub or Azure DevOps, not here. Mirror the
+personas: engineers and analysts can push branches, owners approve PRs into the branch dev syncs from.
+
+## Domains, or not
+
+**Domains are optional.** Leave `domains` empty and omit `domain` on products, and nothing about access
+changes: names just start with the product (`sales-data-dev`, `sg-fabric-sales-engineers`) and no domain
+assignment is made. That suits a central team running one platform, where a data mesh would be ceremony.
+You can add domains later; products without one keep their names.
+
+Not using domains also means the vending identity never needs the admin write APIs. See
+[permissions.md](permissions.md#vending-vending).
+
+When you do use them:
 
 Domains organise and delegate; they **don't grant or restrict access**. Everyone can see every domain, and
 a workspace's domain changes nothing about who can open it.
