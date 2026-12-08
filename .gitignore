@@ -1,0 +1,10 @@
+.terraform/
+.tfcache/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+# Real values: group IDs, URLs. Only the .example is committed.
+*.tfvars
+!*.tfvars.example
+drift-summary.md

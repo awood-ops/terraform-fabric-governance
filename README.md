@@ -1,0 +1,151 @@
+# Fabric governance with Terraform
+
+**Microsoft Fabric tenant settings as code, with a weekly check for settings Microsoft adds or retires.**
+
+This is the Terraform counterpart to [bicep-fabric-extension](https://github.com/awood-ops/bicep-fabric-extension).
+Bicep needed a custom local extension to reach the Fabric API; Terraform doesn't, because Microsoft's
+[`microsoft/fabric`](https://registry.terraform.io/providers/microsoft/fabric/latest) provider already has a
+`fabric_tenant_setting` resource. So this repo is mostly a posture baseline and the plumbing around it:
+
+- **`tenant-settings/`** manages every tenant setting with a security answer, from one file,
+  [`postures.json`](tenant-settings/postures.json): 187 settings, of which it manages 179 and leaves 3 for
+  you to decide and 5 (Advanced networking) deliberately alone.
+- **`drift/`** compares the tenant's live list of settings with `postures.json` and is what the weekly
+  workflow runs. It declares no resources, needs no state, and outputs Microsoft's metadata only.
+- **`examples/workspace-domain/`** shows a governed workspace: Entra groups per role, the workspace on a
+  capacity, and a domain that owns it.
+
+The reasoning behind every posture lives in the Bicep repo's
+[tenant settings guidance](https://github.com/awood-ops/bicep-fabric-extension/blob/main/docs/tenant-settings-guidance.md);
+`postures.json` here is a port of its `scripts/baseline.json`.
+
+## Postures
+
+| Posture | What Terraform does |
+| --- | --- |
+| `off` | Manages the setting, `enabled = false` |
+| `on` | Manages the setting, `enabled = true` |
+| `on-scoped` | Manages the setting, `enabled = true`, scoped to the groups you give it. **The plan fails if you give none**, rather than enabling it for the whole tenant |
+| `decide` | Listed but not managed. The answer depends on something only you know |
+| `excluded` | Listed but not managed. The five Advanced networking settings, which need their own sequenced change |
+
+A few settings carry property values (retention periods, the outage notification group, help links).
+Placeholder values in `<angle brackets>` also fail the plan until you set them through `property_values`.
+
+Removing a setting from management leaves it as it is (`delete_behaviour = "NoChange"`) rather than
+switching it off.
+
+## Running it
+
+```bash
+az login
+export FABRIC_USE_CLI=true
+
+cd tenant-settings
+cp terraform.tfvars.example terraform.tfvars   # gitignored; fill in real group IDs and URLs
+terraform init
+terraform plan
+```
+
+**Read the first plan carefully.** The provider can't import tenant settings (they always exist, so
+"create" just updates the setting), which means the first apply asserts all 179 managed settings at once.
+Anything in your tenant that differs from `postures.json` changes on apply. Use `excluded_settings` to hold
+back any you aren't ready for.
+
+The identity that applies needs **Service principals can access admin APIs used for updates** (or a
+human Fabric administrator running it locally).
+
+**Keep the drift check's access.** A deploy *replaces* each setting's group list. If the weekly drift
+check runs against this tenant, its group must be in `security_groups["AllowServicePrincipalsUseReadAdminAPIs"]`,
+or the apply removes its access and the next weekly run fails.
+
+### State
+
+State holds every managed setting's value and the groups it's scoped to, so it belongs somewhere private.
+Remote state isn't set up in this repo yet. [`docs/remote-state.md`](docs/remote-state.md) covers an Azure
+Storage backend with OIDC and no shared keys; `tenant-settings/backend.tf` has the block ready to
+uncomment. Until then, run locally and treat the local state file as sensitive.
+
+## The weekly drift check
+
+`.github/workflows/check-tenant-settings.yml` runs on Mondays at 08:00 UTC and on demand:
+
+1. Plans the `drift/` root, which reads `fabric_tenant_settings` and compares the setting names with
+   `postures.json`.
+2. If Microsoft added settings, adds them to `postures.json` as `decide`, so nothing new is managed until
+   someone classifies it. If settings were retired, removes them.
+3. Opens a PR with a table of the changes: name, title, group and whether it can be scoped. Never the
+   tenant's own values, since the repo and its logs are public.
+
+The plan file does hold the data source's full read, including the tenant's values, so it never leaves the
+runner: it isn't printed, uploaded or cached, and it's deleted after the outputs are read.
+
+**What it doesn't do** is compare the tenant's values with `postures.json`. That's `terraform plan` in
+`tenant-settings/`, which needs state and prints values, so run it where the output stays private:
+locally, or in a private repo or pipeline once remote state exists. `tenant-settings/` also carries the same
+catalogue comparison as a `check` block, so a local plan warns about new or retired settings too.
+
+It runs as two jobs so that no single job holds both credentials: `check` signs in to the tenant with a
+read-only GitHub token, and `propose` pushes the drift branch and opens the PR but never talks to the tenant
+and runs only GitHub's own actions and the `gh` CLI.
+
+### One-time setup
+
+The same as the Bicep repo, and the same read-only identity can serve both: it just needs a federated
+credential per repository.
+
+1. **A read-only identity.** An app registration with no API permissions and no secret, in a security group
+   that is the only one allow-listed on **Service principals can access read-only admin APIs**. The admin
+   APIs reject a service principal that has admin-consent permissions for Power BI or Fabric. Full commands
+   are in the Bicep repo's README under *One-time setup*.
+
+2. **A GitHub environment only `main` can use**, so a workflow on any other branch can't get a tenant token:
+
+   ```bash
+   gh api -X PUT repos/{owner}/{repo}/environments/fabric-drift --input - <<'EOF'
+   {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+   EOF
+   gh api -X POST repos/{owner}/{repo}/environments/fabric-drift/deployment-branch-policies -f name=main -f type=branch
+   ```
+
+3. **The federated credential.** GitHub's OIDC subject includes the owner's and repository's numeric IDs,
+   and Entra matches it exactly; a plain `repo:<owner>/<repo>:...` subject fails with `AADSTS700213`.
+
+   ```bash
+   ownerId=$(gh api repos/{owner}/{repo} --jq .owner.id)
+   repoId=$(gh api repos/{owner}/{repo} --jq .id)
+
+   az ad app federated-credential create --id "$appId" --parameters "{
+     \"name\": \"github-<repo>-fabric-drift\",
+     \"issuer\": \"https://token.actions.githubusercontent.com\",
+     \"subject\": \"repo:<owner>@$ownerId/<repo>@$repoId:environment:fabric-drift\",
+     \"audiences\": [\"api://AzureADTokenExchange\"]
+   }"
+   ```
+
+4. **Variables, a label, and permission to open the PR.** Neither ID is a secret with OIDC.
+
+   ```bash
+   gh variable set FABRIC_READER_CLIENT_ID --body "$appId"
+   gh variable set FABRIC_TENANT_ID --body "<tenantId>"
+   gh label create tenant-settings
+   gh api -X PUT repos/{owner}/{repo}/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
+   ```
+
+Then run it once with `gh workflow run check-tenant-settings.yml`.
+
+## Workspace and domain example
+
+```bash
+cd examples/workspace-domain
+terraform init
+terraform plan -var name=finance -var capacity_id=<capacity id> -var 'admin_object_ids=["<your object id>"]'
+```
+
+Every role goes to a group, never to a named user, and the domain's admins are the workspace's admin
+group. It needs the Entra permission to create groups as well as Fabric access, and remote state like any
+real deployment.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

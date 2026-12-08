@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars (gitignored) and fill in. Never commit real group IDs or URLs to a public repo.
+
+default_scope_group_ids = ["00000000-0000-0000-0000-000000000000"]
+
+security_groups = {
+  AllowServicePrincipalsUseReadAdminAPIs = ["00000000-0000-0000-0000-000000000000"]
+}
+
+property_values = {
+  "EmailSecurityGroupsOnOutage.EmailList"                    = "fabric-outages@example.com"
+  "TenantSettingPublishGetHelpInfo.TrainingDocumentation"    = "https://intranet.example.com/fabric-training"
+  "TenantSettingPublishGetHelpInfo.DiscussionForum"          = "https://intranet.example.com/fabric-community"
+  "TenantSettingPublishGetHelpInfo.LicensingRequests"        = "https://intranet.example.com/fabric-licence-request"
+  "TenantSettingPublishGetHelpInfo.HelpDesk"                 = "https://intranet.example.com/it-help"
+}

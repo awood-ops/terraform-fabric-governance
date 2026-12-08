@@ -1,0 +1,21 @@
+version: 2
+# cooldown: new releases wait a week before Dependabot proposes them, so a compromised release is usually
+# caught and pulled upstream before it reaches this repo.
+updates:
+  # Keeps the SHA-pinned actions in the workflows current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: terraform
+    directories:
+      - /tenant-settings
+      - /drift
+      - /examples/workspace-domain
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
