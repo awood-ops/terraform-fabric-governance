@@ -12,8 +12,13 @@ Bicep needed a custom local extension to reach the Fabric API; Terraform doesn't
   you to decide and 5 (Advanced networking) deliberately alone.
 - **`drift/`** compares the tenant's live list of settings with `postures.json` and is what the weekly
   workflow runs. It declares no resources, needs no state, and outputs Microsoft's metadata only.
-- **`examples/workspace-domain/`** shows a governed workspace: Entra groups per role, the workspace on a
-  capacity, and a domain that owns it.
+- **`vending/`** vends data products: domains, then per product a set of persona groups, workspaces for
+  each environment on that environment's capacity, role assignments from a persona matrix, deployment
+  pipelines and domain assignment. Think subscription vending, for Fabric.
+
+Access throughout goes to **persona groups**, never named people: tenant personas for what someone may do
+anywhere in Fabric, product personas for what they may do in one product. See
+[`docs/personas.md`](docs/personas.md).
 
 The reasoning behind every posture lives in the Bicep repo's
 [tenant settings guidance](https://github.com/awood-ops/bicep-fabric-extension/blob/main/docs/tenant-settings-guidance.md);
@@ -28,6 +33,10 @@ The reasoning behind every posture lives in the Bicep repo's
 | `on-scoped` | Manages the setting, `enabled = true`, scoped to the groups you give it. **The plan fails if you give none**, rather than enabling it for the whole tenant |
 | `decide` | Listed but not managed. The answer depends on something only you know |
 | `excluded` | Listed but not managed. The five Advanced networking settings, which need their own sequenced change |
+
+On-scoped settings are granted to the [tenant persona](docs/personas.md#tenant-personas) they belong to:
+nine groups (`platform-admins`, `creators`, `data-exporters` and so on) instead of a group per setting.
+`create_persona_groups = true` creates them; `persona_group_ids` uses ones you already have.
 
 A few settings carry property values (retention periods, the outage notification group, help links).
 Placeholder values in `<angle brackets>` also fail the plan until you set them through `property_values`.
@@ -134,17 +143,29 @@ credential per repository.
 
 Then run it once with `gh workflow run check-tenant-settings.yml`.
 
-## Workspace and domain example
+## Vending data products
 
 ```bash
-cd examples/workspace-domain
+cd vending
+cp terraform.tfvars.example terraform.tfvars   # gitignored: capacities, domains, products, owners
 terraform init
-terraform plan -var name=finance -var capacity_id=<capacity id> -var 'admin_object_ids=["<your object id>"]'
+terraform plan
 ```
 
-Every role goes to a group, never to a named user, and the domain's admins are the workspace's admin
-group. It needs the Entra permission to create groups as well as Fabric access, and remote state like any
-real deployment.
+Each entry in `products` becomes, by default:
+
+- **Groups** `sg-fabric-<domain>-<product>-{owners,engineers,analysts,testers,consumers}`, owned by the
+  product's owners so they manage membership themselves.
+- **Workspaces** `<domain>-<product>-{data,reports}-{dev,test,prod}`, each on that environment's capacity,
+  with a workspace identity in prod.
+- **Roles** from the persona matrix: owners Admin everywhere, engineers and analysts build in dev and read
+  in test, testers read test, consumers read prod, and nobody but the deployer writes to test or prod.
+- **Deployment pipelines**, one per workspace kind, dev to test to prod.
+- **Domain assignment** to the product's domain or subdomain.
+
+[`docs/personas.md`](docs/personas.md) has the full matrix and the reasoning, and how to give a product its
+own. The identity that applies needs `sp-automation` (create workspaces and pipelines), Fabric admin for
+domains, and Entra rights to create groups. It needs remote state like any real deployment.
 
 ## Licence
 

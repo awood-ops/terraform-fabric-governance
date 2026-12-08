@@ -35,7 +35,7 @@ jobs:
       # No backend and no credentials: validation never touches a tenant.
       - name: Validate
         run: |
-          for dir in tenant-settings drift examples/workspace-domain; do
+          for dir in tenant-settings drift vending; do
             echo "::group::$dir"
             terraform -chdir="$dir" init -backend=false -input=false
             terraform -chdir="$dir" validate

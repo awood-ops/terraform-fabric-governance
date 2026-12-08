@@ -1,0 +1,45 @@
+# Copy to terraform.tfvars (gitignored). Never commit real capacity, group or user IDs to a public repo.
+
+capacities = {
+  dev  = "00000000-0000-0000-0000-000000000001"
+  test = "00000000-0000-0000-0000-000000000002"
+  prod = "00000000-0000-0000-0000-000000000003"
+}
+
+deployer_object_id = "00000000-0000-0000-0000-00000000000d"
+
+domains = {
+  finance = {
+    display_name     = "Finance"
+    description      = "Financial planning, reporting and controls."
+    admin_object_ids = ["00000000-0000-0000-0000-0000000000a1"]
+  }
+  finance-emea = {
+    display_name = "Finance EMEA"
+    description  = "EMEA finance teams."
+    parent       = "finance"
+  }
+}
+
+products = {
+  finance-sales = {
+    domain           = "finance"
+    product          = "sales"
+    description      = "Sales performance and pipeline reporting."
+    owner_object_ids = ["00000000-0000-0000-0000-0000000000b1"]
+  }
+
+  # A single-workspace product with its own matrix: no separate reports workspace, no analysts.
+  finance-emea-close = {
+    domain           = "finance-emea"
+    product          = "close"
+    description      = "Month-end close for EMEA."
+    owner_object_ids = ["00000000-0000-0000-0000-0000000000b2"]
+    workspaces       = { main = "Month-end close data and reports." }
+    persona_roles = {
+      owners    = { "main.dev" = "Admin", "main.test" = "Admin", "main.prod" = "Admin" }
+      engineers = { "main.dev" = "Contributor", "main.test" = "Viewer" }
+      consumers = { "main.prod" = "Viewer" }
+    }
+  }
+}

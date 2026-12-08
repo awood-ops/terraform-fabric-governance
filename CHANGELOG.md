@@ -7,6 +7,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Tenant personas (`tenant-settings/personas.tf`): nine security groups (`platform-admins`, `creators`,
+  `data-exporters`, `data-stewards`, `app-publishers`, `ai-users`, `sp-admin-read`, `sp-admin-write`,
+  `sp-automation`) that the 22 on-scoped settings are granted to, created with `create_persona_groups` or
+  supplied through `persona_group_ids`. A `check` block keeps the mapping and `postures.json` in step.
+- `modules/fabric-vend` and the `vending/` root: domains and subdomains with admin groups, then per data
+  product a set of persona groups owned by the product's owners, workspaces per environment and kind on
+  per-environment capacities, a role matrix (nobody but the deployer writes to test or prod; consumers
+  read prod only), deployment pipelines, workspace identity in prod, and domain assignment. Replaces
+  `examples/workspace-domain`, which used a preview resource without enabling preview mode.
+- `docs/personas.md`: both persona layers, the matrix and the reasoning behind it.
+
 - `tenant-settings/`: every Fabric tenant setting with a security answer managed through the
   `microsoft/fabric` provider's `fabric_tenant_setting`, driven by `postures.json` (ported from
   bicep-fabric-extension's `scripts/baseline.json`): 187 settings, 179 managed, 3 `decide`, 5 excluded.
@@ -16,5 +27,4 @@ All notable changes to this project are documented here. The format follows
   and opens a PR adding new settings as `decide` or removing retired ones. No resources, no state,
   Microsoft metadata only; OIDC through a main-only `fabric-drift` environment; read-only and write jobs
   split.
-- `examples/workspace-domain/`: groups per role, a workspace on a capacity, and a domain that owns it.
 - `docs/remote-state.md`: Azure Storage backend with Entra-only access, documented but not set up yet.

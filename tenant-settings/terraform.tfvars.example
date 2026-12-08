@@ -1,10 +1,17 @@
 # Copy to terraform.tfvars (gitignored) and fill in. Never commit real group IDs or URLs to a public repo.
 
-default_scope_group_ids = ["00000000-0000-0000-0000-000000000000"]
+# Create the nine tenant persona groups (sg-fabric-tenant-*) and grant each on-scoped setting to its persona.
+create_persona_groups = true
 
-security_groups = {
-  AllowServicePrincipalsUseReadAdminAPIs = ["00000000-0000-0000-0000-000000000000"]
+# Use groups you already have for some personas instead, e.g. the drift check's read-only group.
+persona_group_ids = {
+  sp-admin-read = "00000000-0000-0000-0000-000000000000"
 }
+
+# Per-setting overrides win over the persona, if one setting needs a different audience.
+# security_groups = {
+#   ExportToCsv = ["00000000-0000-0000-0000-000000000000"]
+# }
 
 property_values = {
   "EmailSecurityGroupsOnOutage.EmailList"                    = "fabric-outages@example.com"

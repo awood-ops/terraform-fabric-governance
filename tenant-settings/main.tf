@@ -15,6 +15,16 @@ locals {
     } if name != "$comment"
   }
 
+  # Which groups an on-scoped setting is granted to, most specific first: an explicit per-setting list,
+  # then the setting's tenant persona group, then the catch-all default.
+  scope_groups = {
+    for name, p in local.postures : name => (
+      length(lookup(var.security_groups, name, [])) > 0 ? var.security_groups[name] :
+      length(lookup(local.persona_groups_by_setting, name, [])) > 0 ? local.persona_groups_by_setting[name] :
+      var.default_scope_group_ids
+    ) if p.posture == "on-scoped"
+  }
+
   managed = {
     for name, p in local.postures : name => p
     if contains(["on", "off", "on-scoped"], p.posture) && !contains(var.excluded_settings, name)
@@ -28,7 +38,7 @@ resource "fabric_tenant_setting" "this" {
   enabled      = each.value.posture != "off"
 
   enabled_security_groups = each.value.posture == "on-scoped" ? [
-    for id in lookup(var.security_groups, each.key, var.default_scope_group_ids) : { graph_id = id }
+    for id in local.scope_groups[each.key] : { graph_id = id }
   ] : null
 
   properties = length(each.value.properties) > 0 ? each.value.properties : null
@@ -38,8 +48,8 @@ resource "fabric_tenant_setting" "this" {
 
   lifecycle {
     precondition {
-      condition     = each.value.posture != "on-scoped" || length(lookup(var.security_groups, each.key, var.default_scope_group_ids)) > 0
-      error_message = "${each.key} is on-scoped: set security_groups[\"${each.key}\"] or default_scope_group_ids, or it would be enabled for the whole tenant."
+      condition     = each.value.posture != "on-scoped" || length(local.scope_groups[each.key]) > 0
+      error_message = "${each.key} is on-scoped: give its persona a group (create_persona_groups or persona_group_ids), or set security_groups[\"${each.key}\"] or default_scope_group_ids, or it would be enabled for the whole tenant."
     }
     precondition {
       condition     = alltrue([for p in each.value.properties : !startswith(p.value, "<")])

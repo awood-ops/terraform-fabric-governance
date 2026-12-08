@@ -5,7 +5,7 @@ variable "default_scope_group_ids" {
 }
 
 variable "security_groups" {
-  description = "Per-setting Entra security group object IDs for on-scoped settings, keyed by setting name. Overrides default_scope_group_ids."
+  description = "Per-setting Entra security group object IDs for on-scoped settings, keyed by setting name. Overrides the setting's tenant persona group and default_scope_group_ids."
   type        = map(list(string))
   default     = {}
 }
