@@ -42,6 +42,25 @@ jobs:
             echo "::endgroup::"
           done
 
+      # Mocked providers: plans the dependency and scoping logic without credentials.
+      - name: Test
+        run: terraform -chdir=tenant-settings test
+
+      - name: Pester
+        shell: pwsh
+        env:
+          PESTER_VERSION: 5.9.2
+          POWERSHELL_YAML_VERSION: 0.4.12
+        run: |
+          Install-Module Pester -RequiredVersion $env:PESTER_VERSION -Scope CurrentUser -Force -SkipPublisherCheck
+          Install-Module powershell-yaml -RequiredVersion $env:POWERSHELL_YAML_VERSION -Scope CurrentUser -Force
+          Import-Module Pester -RequiredVersion $env:PESTER_VERSION
+          $config = New-PesterConfiguration
+          $config.Run.Path = 'tests'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $config
+
       - name: postures.json is valid
         shell: pwsh
         run: |
@@ -52,3 +71,9 @@ jobs:
             $posture -notin $allowed
           }
           if ($bad) { throw "Unknown posture for: $($bad.Name -join ', ')" }
+          # A parent must be a listed setting with no parent of its own: the config applies one level.
+          $badParent = $p.PSObject.Properties | Where-Object { $_.Value -isnot [string] -and $_.Value.parent } | Where-Object {
+            $parent = $p.($_.Value.parent)
+            -not $parent -or ($parent -isnot [string] -and $parent.parent)
+          }
+          if ($badParent) { throw "Parent missing or nested for: $($badParent.Name -join ', ')" }

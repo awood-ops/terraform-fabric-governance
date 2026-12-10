@@ -44,11 +44,12 @@ Reads the list of tenant settings and nothing else.
 Applies the posture to every managed setting.
 
 - **Fabric:** member of `sp-admin-write`, the only group on *Service principals can access admin APIs used
-  for updates*. This is the most privileged identity here, since it can change any tenant setting, so it
+  for updates*. The persona is also granted *read-only admin APIs*, because the provider lists settings
+  before updating one; without it the apply fails with `InsufficientScopes`. This is the most privileged identity here, since it can change any tenant setting, so it
   should be the only member and should run where its plans stay private (see
   [remote-state.md](remote-state.md#where-plan-and-apply-should-run)).
 - **Graph**, only when `create_persona_groups = true`:
-  - `Group.Create` to create the nine persona groups. The identity makes itself owner of each, which is
+  - `Group.Create` to create the eight persona groups. The identity makes itself owner of each, which is
     what lets it keep managing them without the much broader `Group.ReadWrite.All`.
   - `Application.Read.All`, because the owner it adds is a service principal (itself).
   - `User.Read.All` if you add people to the groups through Terraform.
