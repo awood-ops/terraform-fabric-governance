@@ -50,8 +50,10 @@ jobs:
         shell: pwsh
         env:
           PESTER_VERSION: 5.9.2
+          POWERSHELL_YAML_VERSION: 0.4.12
         run: |
           Install-Module Pester -RequiredVersion $env:PESTER_VERSION -Scope CurrentUser -Force -SkipPublisherCheck
+          Install-Module powershell-yaml -RequiredVersion $env:POWERSHELL_YAML_VERSION -Scope CurrentUser -Force
           Import-Module Pester -RequiredVersion $env:PESTER_VERSION
           $config = New-PesterConfiguration
           $config.Run.Path = 'tests'

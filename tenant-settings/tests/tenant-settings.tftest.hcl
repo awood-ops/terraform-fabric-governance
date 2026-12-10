@@ -115,3 +115,39 @@ run "excluded_setting_left_alone" {
     error_message = "PublishToWeb should be unmanaged"
   }
 }
+
+# Security: with every persona filled, the admin API settings reach only the service principal groups.
+run "admin_apis_only_for_service_principals" {
+  command = plan
+  variables {
+    persona_group_ids = {
+      fabric-builders  = "a0000000-0000-0000-0000-000000000001"
+      report-authors   = "a0000000-0000-0000-0000-000000000002"
+      data-exporters   = "a0000000-0000-0000-0000-000000000003"
+      content-stewards = "a0000000-0000-0000-0000-000000000004"
+      ai-users         = "a0000000-0000-0000-0000-000000000005"
+      sp-admin-read    = "b0000000-0000-0000-0000-000000000001"
+      sp-admin-write   = "b0000000-0000-0000-0000-000000000002"
+      sp-automation    = "b0000000-0000-0000-0000-000000000003"
+    }
+  }
+  assert {
+    condition     = toset([for g in fabric_tenant_setting.this["AllowServicePrincipalsUseWriteAdminAPIs"].enabled_security_groups : g.graph_id]) == toset(["b0000000-0000-0000-0000-000000000002"])
+    error_message = "admin write must be granted to sp-admin-write only"
+  }
+  assert {
+    condition     = toset([for g in fabric_tenant_setting.this["AllowServicePrincipalsUseReadAdminAPIs"].enabled_security_groups : g.graph_id]) == toset(["b0000000-0000-0000-0000-000000000001", "b0000000-0000-0000-0000-000000000002"])
+    error_message = "admin read must be granted to sp-admin-read and sp-admin-write only"
+  }
+  assert {
+    condition = alltrue([
+      for s in ["ServicePrincipalAccessGlobalAPIs", "ServicePrincipalAccessPermissionAPIs"] :
+      toset([for g in fabric_tenant_setting.this[s].enabled_security_groups : g.graph_id]) == toset(["b0000000-0000-0000-0000-000000000003"])
+    ])
+    error_message = "service principal API settings must be granted to sp-automation only"
+  }
+  assert {
+    condition     = length(output.held_off_no_group) == 0
+    error_message = "with every persona filled, nothing should be held off"
+  }
+}

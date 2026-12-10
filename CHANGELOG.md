@@ -24,6 +24,10 @@ All notable changes to this project are documented here. The format follows
 - `terraform test` with mocked providers for the dependency, scoping, placeholder and exclusion logic, and
   Pester tests for `scripts/summarise-plan.ps1` against a fixture plan, both run in the validate workflow,
   which also checks every `parent` exists and isn't nested.
+- Security tests and `.github/workflows/security.yml`: posture guardrails, admin API settings reachable only
+  by service principal groups, no tenant data in tracked files, drift outputs and `update-postures.ps1`
+  proven not to leak tenant values, plan files kept on the runner, workflow trust-boundary checks, and
+  zizmor on PRs and weekly.
 - `modules/fabric-vend` and the `vending/` root: domains and subdomains with admin groups, then per data
   product a set of persona groups owned by the product's owners, workspaces per environment and kind on
   per-environment capacities, a role matrix (nobody but the deployer writes to test or prod; consumers

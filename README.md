@@ -195,7 +195,29 @@ deployment.
   covering ordering noise, live values, unknown groups and every flag.
 - A `postures.json` check: known postures, and every `parent` exists and isn't nested.
 
-Locally: `terraform -chdir=tenant-settings test` and `Invoke-Pester tests`.
+### Security tests
+
+`tests/Security.Tests.ps1` runs with the rest, and `.github/workflows/security.yml` runs zizmor on PRs and
+weekly:
+
+- **Posture guardrails.** About 30 security-critical settings are pinned in the test as well as in
+  `postures.json` (the same list as bicep-fabric-extension's). Loosening one, or making an admin API setting
+  tenant-wide, fails until the test changes too. A `terraform test` run also proves that with every persona
+  filled, the admin API settings reach only the service principal groups.
+- **No tenant data in the repo.** Every tracked file is checked for real-looking GUIDs, email addresses
+  outside example domains, JWTs, private keys and client secrets.
+- **The drift check can't leak.** The drift root declares no resources, and no output references a value,
+  group, property or delegation attribute. `update-postures.ps1` is run against a plan whose prior state
+  holds tenant values: none may reach the PR summary or `postures.json`, new settings must land as
+  `decide`, and a truncated list must exit 2 rather than propose removals.
+- **Plans never leave the runner.** No workflow plans or applies `tenant-settings/`, plan files are written
+  only under the runner's temp directory, `terraform show -json` is never printed, and nothing uploads or
+  caches a plan.
+- **Workflow trust boundaries.** Default-deny permissions, full-SHA pins, no persisted checkout token, no
+  `pull_request_target`, and Entra tokens only in the main-only `fabric-drift` environment, never alongside
+  repository write access.
+
+Locally: `terraform -chdir=tenant-settings test` and `Invoke-Pester tests` (needs `powershell-yaml`).
 
 ## Licence
 
