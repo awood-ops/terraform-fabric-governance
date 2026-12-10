@@ -91,3 +91,27 @@ run "admin_api_without_group_fails" {
   }
   expect_failures = [fabric_tenant_setting.this["AllowServicePrincipalsUseWriteAdminAPIs"], fabric_tenant_setting.this["AllowServicePrincipalsUseReadAdminAPIs"], check.scoped_settings_have_groups]
 }
+
+run "placeholder_property_fails" {
+  command = plan
+  variables {
+    property_values = {}
+  }
+  expect_failures = [
+    fabric_tenant_setting.this["EmailSecurityGroupsOnOutage"],
+    fabric_tenant_setting.this["TenantSettingPublishGetHelpInfo"],
+    check.scoped_settings_have_groups,
+  ]
+}
+
+run "excluded_setting_left_alone" {
+  command         = plan
+  expect_failures = [check.scoped_settings_have_groups]
+  variables {
+    excluded_settings = ["PublishToWeb"]
+  }
+  assert {
+    condition     = !contains(keys(fabric_tenant_setting.this), "PublishToWeb") && contains(output.unmanaged_settings, "PublishToWeb")
+    error_message = "PublishToWeb should be unmanaged"
+  }
+}

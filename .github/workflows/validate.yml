@@ -46,6 +46,19 @@ jobs:
       - name: Test
         run: terraform -chdir=tenant-settings test
 
+      - name: Pester
+        shell: pwsh
+        env:
+          PESTER_VERSION: 5.9.2
+        run: |
+          Install-Module Pester -RequiredVersion $env:PESTER_VERSION -Scope CurrentUser -Force -SkipPublisherCheck
+          Import-Module Pester -RequiredVersion $env:PESTER_VERSION
+          $config = New-PesterConfiguration
+          $config.Run.Path = 'tests'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $config
+
       - name: postures.json is valid
         shell: pwsh
         run: |

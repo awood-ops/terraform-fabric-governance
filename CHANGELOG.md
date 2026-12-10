@@ -21,8 +21,9 @@ All notable changes to this project are documented here. The format follows
   flag on anything that takes access away, since the plan's own count includes ordering noise.
 - `docs/deploying.md`: prerequisites, dependencies, a no-op first apply then waves for existing tenants,
   reading the plan, admin API propagation, and slow runs (agent queueing, storage firewall toggles).
-- `terraform test` with mocked providers for the dependency and scoping logic, run in the validate
-  workflow, which also checks every `parent` exists and isn't nested.
+- `terraform test` with mocked providers for the dependency, scoping, placeholder and exclusion logic, and
+  Pester tests for `scripts/summarise-plan.ps1` against a fixture plan, both run in the validate workflow,
+  which also checks every `parent` exists and isn't nested.
 - `modules/fabric-vend` and the `vending/` root: domains and subdomains with admin groups, then per data
   product a set of persona groups owned by the product's owners, workspaces per environment and kind on
   per-environment capacities, a role matrix (nobody but the deployer writes to test or prod; consumers

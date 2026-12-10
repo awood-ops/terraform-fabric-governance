@@ -182,6 +182,21 @@ own. [`docs/permissions.md`](docs/permissions.md) lists exactly what each identi
 personas, capacity contributor, Graph permissions, PIM licensing). It needs remote state like any real
 deployment.
 
+## Tests
+
+`.github/workflows/validate.yml` runs on every PR and push to `main`, with no credentials and no tenant:
+
+- `terraform fmt` and `validate` for every root.
+- **`terraform test`** in `tenant-settings/tests/`, planning against mocked providers: children apply after
+  their parents and drop out when the parent isn't on, an on-scoped setting with no group stays off, the
+  admin API settings and unset placeholders fail the plan, the read-only admin API setting includes the
+  write persona, and `excluded_settings` leaves a setting alone.
+- **Pester** in `tests/`: `scripts/summarise-plan.ps1` against a hand-made plan (`tests/fixtures/plan.json`)
+  covering ordering noise, live values, unknown groups and every flag.
+- A `postures.json` check: known postures, and every `parent` exists and isn't nested.
+
+Locally: `terraform -chdir=tenant-settings test` and `Invoke-Pester tests`.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
