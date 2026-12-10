@@ -1,0 +1,218 @@
+{
+  "prior_state": {
+    "values": {
+      "root_module": {
+        "child_modules": [
+          {
+            "address": "module.catalogue",
+            "resources": [
+              {
+                "mode": "data",
+                "type": "fabric_tenant_settings",
+                "values": {
+                  "values": [
+                    {
+                      "setting_name": "ExportToCsv",
+                      "enabled": true,
+                      "enabled_security_groups": null
+                    },
+                    {
+                      "setting_name": "PowerBIMCP",
+                      "enabled": false
+                    },
+                    {
+                      "setting_name": "CertifyDatasets",
+                      "enabled": true,
+                      "enabled_security_groups": null
+                    },
+                    {
+                      "setting_name": "AllowServicePrincipalsUseReadAdminAPIs",
+                      "enabled": true,
+                      "enabled_security_groups": [
+                        {
+                          "graph_id": "g-old",
+                          "name": "Legacy scanner"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "resource_changes": [
+    {
+      "type": "fabric_tenant_setting",
+      "index": "Unknown",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "setting_name": "Unknown",
+          "enabled": true
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "type": "fabric_tenant_setting",
+      "index": "Order",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "setting_name": "Order",
+          "enabled": true,
+          "enabled_security_groups": [
+            {
+              "graph_id": "a"
+            },
+            {
+              "graph_id": "b"
+            }
+          ]
+        },
+        "after": {
+          "setting_name": "Order",
+          "enabled": true,
+          "enabled_security_groups": [
+            {
+              "graph_id": "b"
+            },
+            {
+              "graph_id": "a"
+            }
+          ]
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "type": "fabric_tenant_setting",
+      "index": "ExportToCsv",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "setting_name": "ExportToCsv",
+          "enabled": true
+        },
+        "after_unknown": {
+          "enabled_security_groups": true
+        }
+      }
+    },
+    {
+      "type": "fabric_tenant_setting",
+      "index": "PowerBIMCP",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "setting_name": "PowerBIMCP",
+          "enabled": true
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "type": "fabric_tenant_setting",
+      "index": "CertifyDatasets",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "setting_name": "CertifyDatasets",
+          "enabled": false
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "type": "fabric_tenant_setting",
+      "index": "AllowServicePrincipalsUseReadAdminAPIs",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "setting_name": "AllowServicePrincipalsUseReadAdminAPIs",
+          "enabled": true,
+          "enabled_security_groups": [
+            {
+              "graph_id": "g-new"
+            }
+          ]
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "type": "fabric_tenant_setting",
+      "index": "Ret",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "setting_name": "Ret",
+          "enabled": true,
+          "properties": [
+            {
+              "name": "P",
+              "value": "7"
+            }
+          ]
+        },
+        "after": {
+          "setting_name": "Ret",
+          "enabled": true,
+          "properties": [
+            {
+              "name": "P",
+              "value": "30"
+            }
+          ]
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "type": "fabric_tenant_setting",
+      "index": "Same",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {},
+        "after": {}
+      }
+    },
+    {
+      "type": "azuread_group",
+      "index": "x",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {},
+        "after_unknown": {}
+      }
+    }
+  ]
+}

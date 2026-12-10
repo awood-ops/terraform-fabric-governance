@@ -14,7 +14,7 @@ updates:
     directories:
       - /tenant-settings
       - /drift
-      - /examples/workspace-domain
+      - /vending
     schedule:
       interval: weekly
     cooldown:
