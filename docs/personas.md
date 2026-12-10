@@ -9,7 +9,7 @@ two layers, and they answer different questions:
   dev, review in test, read in prod. Every vended product gets its own set.
 
 Someone typically needs one of each: an engineer on the sales product is in
-`sg-fabric-finance-sales-engineers` (access to the product's workspaces) **and** `sg-fabric-tenant-creators`
+`sg-fabric-finance-sales-engineers` (access to the product's workspaces) **and** `sg-fabric-tenant-fabric-builders`
 (permission to create Fabric items at all). Neither layer implies the other.
 
 All of them are plain Entra **security** groups with assigned membership. Fabric tenant settings don't
@@ -18,32 +18,41 @@ anywhere; add people (or an access package) directly.
 
 ## Tenant personas
 
-Every on-scoped setting in `postures.json` belongs to exactly one persona, and a `check` block fails the
-plan's checks if the two ever disagree. A setting can still be pointed somewhere else per tenant with
+Five persona groups cover the people, and three groups cover service principals. A group per on-scoped
+setting was tried first and reached 18 or more groups, each needing an owner and a way to request access;
+five is a number people can remember and explain.
+
+Every on-scoped setting in `postures.json` belongs to a persona, and a `check` block fails the plan's
+checks if the two ever disagree. A setting can still be pointed somewhere else per tenant with
 `security_groups`, which wins over the persona.
 
 | Persona (`sg-fabric-tenant-…`) | Who | Settings |
 | --- | --- | --- |
-| `platform-admins` | The platform team | Create workspaces; Log Analytics connections for workspace admins |
-| `creators` | Anyone who builds in Fabric | Create Fabric items; Git integration; SDK visuals; Power BI Desktop for Apps |
-| `data-exporters` | People allowed to take data out | Export to Excel, CSV, Word, image, MHTML, XML; Excel live connection; PowerPoint add-in |
-| `data-stewards` | Certifiers and master-data owners | Certification; endorse master data |
-| `app-publishers` | Publishers of org-wide apps | Publish apps to the entire organisation |
+| `fabric-builders` | Anyone who builds in Fabric | Create Fabric items; create workspaces; Git integration; Log Analytics connections for workspace admins; Power BI Desktop for Apps |
+| `report-authors` | Report authors | SDK custom visuals; Power BI add-in for PowerPoint |
+| `data-exporters` | People allowed to take data out | Export to Excel, CSV, Word, image, MHTML, XML; Excel live connection |
+| `content-stewards` | Certifiers, master-data owners, org-wide app publishers | Certification; endorse master data; publish apps to the entire organisation |
 | `ai-users` | Copilot users | Copilot and Azure OpenAI experiences |
 | `sp-admin-read` | Service principals only | Read-only admin APIs (inventory, the drift check) |
-| `sp-admin-write` | One service principal only | Admin APIs used for updates (applying tenant settings) |
+| `sp-admin-write` | One service principal only | Admin APIs used for updates (applying tenant settings), and read-only admin APIs, which the apply also needs |
 | `sp-automation` | Deployment and vending service principals | Create workspaces, connections and pipelines; call Fabric public APIs |
 
-**Workspace creation is for the platform team only.** Everyone else gets workspaces through vending, which
-is what keeps naming, capacity, groups and domain assignment consistent. The vending identity creates them
-through `sp-automation`.
+**If workspaces come from vending, take workspace creation off the builders.** Vending is what keeps naming,
+capacity, groups and domain assignment consistent, and the vending identity creates workspaces through
+`sp-automation`. Point `security_groups["CreateAppWorkspaces"]` at your platform team so only they can
+create workspaces by hand.
+
+**An on-scoped setting with no group stays off.** It never falls back to the whole organisation. That also
+means a setting that's on for everyone today is switched off for everyone if its persona group is empty,
+so fill the groups before the first apply.
 
 Set `create_persona_groups = true` to create the groups, and `persona_group_ids` to use groups you already
 have instead (for example the drift check's existing read-only group for `sp-admin-read`). Keep humans out
 of the three `sp-` groups: the admin API settings grant read or write over the whole tenant.
 
 **Keep the drift check's access.** Applying `AllowServicePrincipalsUseReadAdminAPIs` replaces its group
-list with the `sp-admin-read` group, so the drift check's service principal has to be in it.
+list with the `sp-admin-read` and `sp-admin-write` groups, so the drift check's service principal, and any
+other automation that reads the admin APIs, has to be in one of them.
 
 ## Product personas
 

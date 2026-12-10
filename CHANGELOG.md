@@ -7,10 +7,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- Tenant personas (`tenant-settings/personas.tf`): nine security groups (`platform-admins`, `creators`,
-  `data-exporters`, `data-stewards`, `app-publishers`, `ai-users`, `sp-admin-read`, `sp-admin-write`,
-  `sp-automation`) that the 22 on-scoped settings are granted to, created with `create_persona_groups` or
-  supplied through `persona_group_ids`. A `check` block keeps the mapping and `postures.json` in step.
+- Tenant personas (`tenant-settings/personas.tf`): five persona groups (`fabric-builders`, `report-authors`,
+  `data-exporters`, `content-stewards`, `ai-users`) and three service principal groups (`sp-admin-read`,
+  `sp-admin-write`, `sp-automation`) that the 22 on-scoped settings are granted to, created with
+  `create_persona_groups` or supplied through `persona_group_ids`. A `check` block keeps the mapping and
+  `postures.json` in step. `sp-admin-write` is also granted the read-only admin API setting, which the
+  apply needs (`InsufficientScopes` otherwise).
+- Setting dependencies: a `parent` in `postures.json` for settings Fabric won't update while another is off
+  (`DependentTenantSettingUpdateBlocked`). Children apply in `fabric_tenant_setting.dependent` after the
+  rest, and only while their parent is managed and on; `moved` blocks carry over the five already managed.
+  Six links confirmed in a live deploy, two inferred.
+- `scripts/summarise-plan.ps1`: the real changes in a tenant-settings plan, groups added and removed, and a
+  flag on anything that takes access away, since the plan's own count includes ordering noise.
+- `docs/deploying.md`: prerequisites, dependencies, a no-op first apply then waves for existing tenants,
+  reading the plan, admin API propagation, and slow runs (agent queueing, storage firewall toggles).
+- `terraform test` with mocked providers for the dependency and scoping logic, run in the validate
+  workflow, which also checks every `parent` exists and isn't nested.
 - `modules/fabric-vend` and the `vending/` root: domains and subdomains with admin groups, then per data
   product a set of persona groups owned by the product's owners, workspaces per environment and kind on
   per-environment capacities, a role matrix (nobody but the deployer writes to test or prod; consumers
@@ -29,9 +41,12 @@ All notable changes to this project are documented here. The format follows
 
 - `tenant-settings/`: every Fabric tenant setting with a security answer managed through the
   `microsoft/fabric` provider's `fabric_tenant_setting`, driven by `postures.json` (ported from
-  bicep-fabric-extension's `scripts/baseline.json`): 187 settings, 179 managed, 3 `decide`, 5 excluded.
-  On-scoped settings and placeholder property values fail the plan until filled in, and a `check` block
-  warns when Microsoft adds or retires settings.
+  bicep-fabric-extension's `scripts/baseline.json`): 187 settings, 179 managed, 3 `decide`, 3 waiting on
+  a parent the baseline leaves off, 2 excluded (Private Link and the public access block; the three
+  workspace-level networking settings are managed on, since they only let workspace admins add
+  restrictions). An on-scoped setting with no group stays off rather than going tenant-wide (the two admin
+  API settings fail the plan instead), placeholder property values fail the plan, and `check` blocks warn
+  about unscoped settings and when Microsoft adds or retires settings.
 - `drift/` and a weekly GitHub Actions workflow that compares the live setting list with `postures.json`
   and opens a PR adding new settings as `decide` or removing retired ones. No resources, no state,
   Microsoft metadata only; OIDC through a main-only `fabric-drift` environment; read-only and write jobs

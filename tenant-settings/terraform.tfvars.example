@@ -1,6 +1,6 @@
 # Copy to terraform.tfvars (gitignored) and fill in. Never commit real group IDs or URLs to a public repo.
 
-# Create the nine tenant persona groups (sg-fabric-tenant-*) and grant each on-scoped setting to its persona.
+# Create the eight tenant persona groups (sg-fabric-tenant-*) and grant each on-scoped setting to its persona.
 create_persona_groups = true
 
 # Use groups you already have for some personas instead, e.g. the drift check's read-only group.
@@ -8,11 +8,18 @@ persona_group_ids = {
   sp-admin-read = "00000000-0000-0000-0000-000000000000"
 }
 
-# Per-setting overrides win over the persona, if one setting needs a different audience.
+# Per-setting overrides win over the persona, if one setting needs a different audience. On an existing
+# tenant, list each setting's current groups here for the first apply so nothing is narrowed yet.
 # security_groups = {
-#   ExportToCsv = ["00000000-0000-0000-0000-000000000000"]
+#   CreateAppWorkspaces = ["00000000-0000-0000-0000-000000000000"]   # platform team, if workspaces are vended
 # }
 
+# Settings not to touch yet: anything whose posture isn't agreed, or that lacks a prerequisite.
+# excluded_settings = [
+#   "EimInformationProtectionEdit",   # needs published Purview sensitivity labels; its children drop out too
+# ]
+
+# EmailList must be an existing mail-enabled security group; a user mailbox returns BadRequest.
 property_values = {
   "EmailSecurityGroupsOnOutage.EmailList"                    = "fabric-outages@example.com"
   "TenantSettingPublishGetHelpInfo.TrainingDocumentation"    = "https://intranet.example.com/fabric-training"

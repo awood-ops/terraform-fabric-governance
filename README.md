@@ -8,8 +8,9 @@ Bicep needed a custom local extension to reach the Fabric API; Terraform doesn't
 `fabric_tenant_setting` resource. So this repo is mostly a posture baseline and the plumbing around it:
 
 - **`tenant-settings/`** manages every tenant setting with a security answer, from one file,
-  [`postures.json`](tenant-settings/postures.json): 187 settings, of which it manages 179 and leaves 3 for
-  you to decide and 5 (Advanced networking) deliberately alone.
+  [`postures.json`](tenant-settings/postures.json): 187 settings, of which it manages 179, leaves 3 for
+  you to decide, 3 waiting on a parent setting the baseline leaves off, and 2 (Private Link and the public
+  access block) deliberately alone.
 - **`drift/`** compares the tenant's live list of settings with `postures.json` and is what the weekly
   workflow runs. It declares no resources, needs no state, and outputs Microsoft's metadata only.
 - **`vending/`** vends data products: domains, then per product a set of persona groups, workspaces for
@@ -30,12 +31,17 @@ The reasoning behind every posture lives in the Bicep repo's
 | --- | --- |
 | `off` | Manages the setting, `enabled = false` |
 | `on` | Manages the setting, `enabled = true` |
-| `on-scoped` | Manages the setting, `enabled = true`, scoped to the groups you give it. **The plan fails if you give none**, rather than enabling it for the whole tenant |
+| `on-scoped` | Manages the setting, `enabled = true`, scoped to its persona's groups. **With no group yet it stays off**, never on for the whole tenant (the two admin API settings fail the plan instead) |
 | `decide` | Listed but not managed. The answer depends on something only you know |
-| `excluded` | Listed but not managed. The five Advanced networking settings, which need their own sequenced change |
+| `excluded` | Listed but not managed. Private Link and the public access block, which need their own sequenced change |
+
+Some settings name a `parent`: Fabric rejects updates to them while the parent is off. They apply after
+everything else, and only while their parent is managed and on. See
+[`docs/deploying.md`](docs/deploying.md#settings-that-depend-on-others).
 
 On-scoped settings are granted to the [tenant persona](docs/personas.md#tenant-personas) they belong to:
-nine groups (`platform-admins`, `creators`, `data-exporters` and so on) instead of a group per setting.
+five persona groups (`fabric-builders`, `report-authors`, `data-exporters`, `content-stewards`, `ai-users`)
+plus three for service principals, instead of a group per setting.
 `create_persona_groups = true` creates them; `persona_group_ids` uses ones you already have.
 
 A few settings carry property values (retention periods, the outage notification group, help links).
@@ -59,14 +65,17 @@ terraform plan
 **Read the first plan carefully.** The provider can't import tenant settings (they always exist, so
 "create" just updates the setting), which means the first apply asserts all 179 managed settings at once.
 Anything in your tenant that differs from `postures.json` changes on apply. Use `excluded_settings` to hold
-back any you aren't ready for.
+back any you aren't ready for, and `scripts/summarise-plan.ps1` to see which changes are real: the plan's
+own count includes ordering noise. On a tenant already in use, make the first apply change nothing and
+then move in waves; [`docs/deploying.md`](docs/deploying.md) has the sequence and the prerequisites.
 
-The identity that applies needs **Service principals can access admin APIs used for updates** (or a
-human Fabric administrator running it locally).
+The identity that applies needs **Service principals can access admin APIs used for updates** and
+**Service principals can access read-only admin APIs** (or a human Fabric administrator running it
+locally). Changes to either take up to about 15 minutes to reach the API.
 
 **Keep the drift check's access.** A deploy *replaces* each setting's group list. If the weekly drift
-check runs against this tenant, its group must be in `security_groups["AllowServicePrincipalsUseReadAdminAPIs"]`,
-or the apply removes its access and the next weekly run fails.
+check, or any other automation, reads the admin APIs in this tenant, its group must be the `sp-admin-read`
+persona or listed alongside it, or the apply removes its access.
 
 ### State
 

@@ -5,19 +5,21 @@
     "",
     "  off        - managed, enabled = false",
     "  on         - managed, enabled = true",
-    "  on-scoped  - managed, enabled = true and scoped to security groups (var.security_groups or",
-    "               var.default_scope_group_ids); the plan fails if no group is given",
+    "  on-scoped  - managed, enabled = true and scoped to its persona's groups (or var.security_groups /",
+    "               var.default_scope_group_ids); with no group yet it stays off, never on for everyone",
     "  decide     - listed so the drift check knows about it, but not managed: your call",
-    "  excluded   - listed, not managed: the Advanced networking settings, which need their own sequenced change",
+    "  excluded   - listed, not managed: Private Link and the public access block, which need their own sequenced change",
     "",
-    "Object form adds property values. Angle-bracket values are placeholders that fail the plan until set",
-    "through var.property_values."
+    "Object form adds property values, and/or a parent: the setting Fabric requires to be on before this one",
+    "can be updated (DependentTenantSettingUpdateBlocked otherwise). Children apply after every other setting,",
+    "and are left unmanaged while their parent isn't managed on. Angle-bracket values are placeholders that",
+    "fail the plan until set through var.property_values."
   ],
   "AllowAccessOverPrivateLinks": "excluded",
   "BlockAccessFromPublicNetworks": "excluded",
-  "ConfigureWorkspaceLevelIPFirewallRules": "excluded",
-  "WorkspaceBlockInboundAccess": "excluded",
-  "WorkspaceBlockOutboundAccess": "excluded",
+  "ConfigureWorkspaceLevelIPFirewallRules": "on",
+  "WorkspaceBlockInboundAccess": "on",
+  "WorkspaceBlockOutboundAccess": "on",
   "PublishToWeb": "off",
   "AllowExternalDataSharingSwitch": "off",
   "AllowExternalDataSharingReceiverSwitch": "off",
@@ -29,7 +31,10 @@
   "ElevatedGuestsTenant": "off",
   "AllowGuestLookup": "off",
   "EmailSubscriptionsToB2BUsers": "off",
-  "EmailSubscriptionsToExternalUsers": "off",
+  "EmailSubscriptionsToExternalUsers": {
+    "posture": "off",
+    "parent": "EmailSubscriptionsToB2BUsers"
+  },
   "EmailSubscriptionTenant": "on",
   "ExportToExcelSetting": "on-scoped",
   "ExportToCsv": "on-scoped",
@@ -54,7 +59,10 @@
   "AllowServicePrincipalsUseReadAdminAPIs": "on-scoped",
   "AllowServicePrincipalsUseWriteAdminAPIs": "on-scoped",
   "AdminApisIncludeDetailedMetadata": "off",
-  "AdminApisIncludeExpressions": "off",
+  "AdminApisIncludeExpressions": {
+    "posture": "off",
+    "parent": "AdminApisIncludeDetailedMetadata"
+  },
   "ServicePrincipalAccessGlobalAPIs": "on-scoped",
   "ServicePrincipalAccessPermissionAPIs": "on-scoped",
   "AllowServicePrincipalsCreateAndUseProfiles": "off",
@@ -63,11 +71,26 @@
   "ConfigureFabricIdentityTenantLimit": "off",
   "FabricManagedIdentityTenantSetting": "off",
   "EimInformationProtectionEdit": "on",
-  "EimInformationProtectionDataSourceInheritanceSetting": "on",
-  "EimInformationProtectionDownstreamInheritanceSetting": "on",
-  "EimInformationProtectionWorkspaceAdminsOverrideAutomaticLabelsSetting": "off",
-  "BlockProtectedLabelSharingToEntireOrg": "on",
-  "EimInformationProtectionDefaultLabelDomainSetting": "off",
+  "EimInformationProtectionDataSourceInheritanceSetting": {
+    "posture": "on",
+    "parent": "EimInformationProtectionEdit"
+  },
+  "EimInformationProtectionDownstreamInheritanceSetting": {
+    "posture": "on",
+    "parent": "EimInformationProtectionEdit"
+  },
+  "EimInformationProtectionWorkspaceAdminsOverrideAutomaticLabelsSetting": {
+    "posture": "off",
+    "parent": "EimInformationProtectionEdit"
+  },
+  "BlockProtectedLabelSharingToEntireOrg": {
+    "posture": "on",
+    "parent": "EimInformationProtectionEdit"
+  },
+  "EimInformationProtectionDefaultLabelDomainSetting": {
+    "posture": "off",
+    "parent": "EimInformationProtectionEdit"
+  },
   "DataSecurityForAIInteractions": "on",
   "OneLakeForThirdParty": "off",
   "AllowGetOneLakeUDK": "off",
@@ -108,7 +131,10 @@
   "AllowUserDataProcessedByAiServicesOutOfGeo": "off",
   "CopilotCapacitySetupPermissionSwitch": "on",
   "ImmersiveTenantAdminSwitch": "off",
-  "PreppedForCopilotContentDiscovery": "on",
+  "PreppedForCopilotContentDiscovery": {
+    "posture": "on",
+    "parent": "ImmersiveTenantAdminSwitch"
+  },
   "MicrosoftFoundryTelemetry": "off",
   "AllowA365Observability": "off",
   "EnableOpenAISubprocessor": "off",

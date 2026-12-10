@@ -1,34 +1,34 @@
 # Tenant personas: a handful of named groups that the on-scoped settings are granted to, instead of one
-# group per setting. Each persona answers "who should be able to do this across the tenant?", and every
-# on-scoped setting in postures.json belongs to exactly one of them (checked below).
+# group per setting (which reaches 18 or more groups, each needing an owner). Five persona groups answer
+# "what kind of person should be able to do this across the tenant?", and three service principal groups
+# hold the API settings. Every on-scoped setting in postures.json belongs to at least one (checked below).
 #
 # Tenant settings accept security groups (including mail-enabled ones), not Microsoft 365 or dynamic
 # groups. Keep membership direct: nesting product groups inside these isn't relied on anywhere here.
 
 locals {
   tenant_personas = {
-    platform-admins = {
-      description = "Platform team. Creates workspaces (everyone else gets them through vending) and connects workspaces to Log Analytics."
-      settings    = ["CreateAppWorkspaces", "LogAnalyticsAttachForWorkspaceAdmins"]
-    }
-    creators = {
-      description = "People who build in Fabric: create items, sync with Git, use custom visuals and Power BI Desktop for Apps."
-      settings    = ["FabricGAWorkloads", "GitIntegrationTenantSwitch", "CustomVisualsTenant", "LyraDesktopTenantSwitch"]
-    }
-    data-exporters = {
-      description = "People allowed to take data out of Fabric: file exports, Excel live connections and the PowerPoint add-in."
+    fabric-builders = {
+      description = "People who build in Fabric: create items and workspaces, sync with Git, connect workspaces to Log Analytics, use Power BI Desktop for Apps."
       settings = [
-        "ExportToExcelSetting", "ExportToCsv", "ExportToWord", "ExportToImage", "ExportToMHTML", "ExportToXML",
-        "LiveConnection", "StorytellingTenant",
+        "FabricGAWorkloads", "CreateAppWorkspaces", "GitIntegrationTenantSwitch", "LogAnalyticsAttachForWorkspaceAdmins",
+        "LyraDesktopTenantSwitch",
       ]
     }
-    data-stewards = {
-      description = "Data stewards who certify semantic models and endorse master data."
-      settings    = ["CertifyDatasets", "AllowEndorsementMasterDataSwitch"]
+    report-authors = {
+      description = "People who author reports: SDK custom visuals and the Power BI add-in for PowerPoint."
+      settings    = ["CustomVisualsTenant", "StorytellingTenant"]
     }
-    app-publishers = {
-      description = "People who can publish an app to the entire organisation."
-      settings    = ["PublishContentPack"]
+    data-exporters = {
+      description = "People allowed to take data out of Fabric: file exports and Excel live connections."
+      settings = [
+        "ExportToExcelSetting", "ExportToCsv", "ExportToWord", "ExportToImage", "ExportToMHTML", "ExportToXML",
+        "LiveConnection",
+      ]
+    }
+    content-stewards = {
+      description = "Data stewards who certify content, endorse master data and publish apps to the entire organisation."
+      settings    = ["CertifyDatasets", "AllowEndorsementMasterDataSwitch", "PublishContentPack"]
     }
     ai-users = {
       description = "People who can use Copilot and other Azure OpenAI-powered experiences."
@@ -40,7 +40,8 @@ locals {
     }
     sp-admin-write = {
       description = "The service principal that applies tenant settings. Full admin write, so one identity and no humans."
-      settings    = ["AllowServicePrincipalsUseWriteAdminAPIs"]
+      # Read as well: listing settings before an update is a read-only admin API call (InsufficientScopes otherwise).
+      settings = ["AllowServicePrincipalsUseWriteAdminAPIs", "AllowServicePrincipalsUseReadAdminAPIs"]
     }
     sp-automation = {
       description = "Deployment and vending service principals: create workspaces, connections and pipelines, and call the public APIs."
@@ -54,15 +55,16 @@ locals {
     var.persona_group_ids,
   )
 
-  # setting name => group IDs from its persona
-  persona_groups_by_setting = merge([
-    for p, def in local.tenant_personas : {
-      for s in def.settings : s => contains(keys(local.persona_group_ids), p) ? [local.persona_group_ids[p]] : []
-    }
-  ]...)
+  # setting name => group IDs of every persona that lists it
+  persona_settings = toset(flatten([for def in local.tenant_personas : def.settings]))
+  persona_groups_by_setting = {
+    for s in local.persona_settings : s => [
+      for p, def in local.tenant_personas : local.persona_group_ids[p]
+      if contains(def.settings, s) && contains(keys(local.persona_group_ids), p)
+    ]
+  }
 
   on_scoped_settings = toset([for name, p in local.postures : name if p.posture == "on-scoped"])
-  persona_settings   = toset(flatten([for def in local.tenant_personas : def.settings]))
 }
 
 variable "create_persona_groups" {
@@ -77,8 +79,8 @@ variable "persona_group_ids" {
   default     = {}
 
   validation {
-    condition     = alltrue([for p in keys(var.persona_group_ids) : contains(["platform-admins", "creators", "data-exporters", "data-stewards", "app-publishers", "ai-users", "sp-admin-read", "sp-admin-write", "sp-automation"], p)])
-    error_message = "Unknown persona. Valid: platform-admins, creators, data-exporters, data-stewards, app-publishers, ai-users, sp-admin-read, sp-admin-write, sp-automation."
+    condition     = alltrue([for p in keys(var.persona_group_ids) : contains(keys(local.tenant_personas), p)])
+    error_message = "Unknown persona. Valid: fabric-builders, report-authors, data-exporters, content-stewards, ai-users, sp-admin-read, sp-admin-write, sp-automation."
   }
 }
 
@@ -101,7 +103,7 @@ data "azuread_client_config" "current" {}
 check "persona_mapping" {
   assert {
     condition     = length(setsubtract(local.on_scoped_settings, local.persona_settings)) == 0
-    error_message = "On-scoped settings with no persona: ${jsonencode(setsubtract(local.on_scoped_settings, local.persona_settings))}. Add them to a persona in personas.tf."
+    error_message = "On-scoped settings with no persona: ${jsonencode(setsubtract(local.on_scoped_settings, local.persona_settings))}. Add them to a persona in personas.tf, or they stay off."
   }
   assert {
     condition     = length(setsubtract(local.persona_settings, local.on_scoped_settings)) == 0
