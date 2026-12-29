@@ -73,10 +73,12 @@ jobs:
           fi
 
       # The updated postures.json travels to the next job as a patch, with drift-summary.md (gitignored) as
-      # the PR body.
+      # the PR body. Packaged outside the checkout, where drift/ is already the Terraform root.
       - name: Package changes
         id: package
         if: steps.check.outputs.exit_code == '1'
+        env:
+          PACKAGE: ${{ runner.temp }}/drift-package
         run: |
           git add -A
           if git diff --cached --quiet; then
@@ -84,8 +86,9 @@ jobs:
             echo "::warning::Drift found but postures.json did not change. Check the job summary."
             exit 0
           fi
-          git diff --cached --binary > drift.patch
-          mkdir drift && mv drift.patch drift-summary.md drift/
+          mkdir "$PACKAGE"
+          git diff --cached --binary > "$PACKAGE/drift.patch"
+          mv drift-summary.md "$PACKAGE/"
           echo "has_changes=true" >> "$GITHUB_OUTPUT"
 
       - name: Upload changes
@@ -93,7 +96,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: drift
-          path: drift/
+          path: ${{ runner.temp }}/drift-package/
+          if-no-files-found: error
           retention-days: 7
 
       # A non-zero exit that isn't the expected "drift found" signal means the check itself broke, most

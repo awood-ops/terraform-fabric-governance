@@ -276,6 +276,13 @@ Describe 'Plan files in workflows' {
         $bad | Should -BeNullOrEmpty
     }
 
+    # A relative path can collide with the repo's own folders: drift/ did, and the job uploaded main.tf.
+    It 'only uploads artifacts packaged under the runner temp folder' {
+        $bad = [regex]::Matches($AllWorkflows, '(?m)uses: actions/upload-artifact@[^\n]*\n(?:(?!\s+- )[^\n]*\n)*?\s+path: *([^\n]+)') |
+            ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notmatch '^\$\{\{ *runner\.temp *\}\}/' }
+        $bad | Should -BeNullOrEmpty
+    }
+
     It 'never uploads or caches a plan' {
         $AllWorkflows | Should -Not -Match '(?ms)uses: actions/(upload-artifact|cache)@[^\n]*\n(?:\s+[^\n]*\n){0,6}?\s+path:[^\n]*(plan|tfplan)'
     }
