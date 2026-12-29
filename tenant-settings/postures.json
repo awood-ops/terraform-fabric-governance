@@ -269,5 +269,8 @@
   "QnaLsdlSharing": "on",
   "AzureMapsInFabric": "on",
   "AzureMapsWeatherServices": "on",
-  "AzureMapsInFabricCrossRegionDataProcessing": "off"
+  "AzureMapsInFabricCrossRegionDataProcessing": "off",
+  "ApplicationInsightsTracesWithUserContent": "decide",
+  "PgSQLDbNativeTenant": "decide",
+  "PowerAutomateIntegrationModal": "decide"
 }
